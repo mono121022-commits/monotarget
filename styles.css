@@ -1227,6 +1227,50 @@ button {
   transform: translateY(-3px) scale(1.02);
 }
 
+.rings-context-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 18px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ECFDF5 0%, #EFF6FF 100%);
+  border: 1.5px solid rgba(5, 150, 105, 0.22);
+}
+
+.ctx-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ctx-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+
+.ctx-val {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.ctx-divider {
+  width: 1px;
+  height: 28px;
+  background: rgba(5, 150, 105, 0.2);
+}
+
+@media (max-width: 640px) {
+  .ctx-divider { display: none; }
+  .rings-context-banner { padding: 12px 14px; }
+}
+
 /* Color-Coded Achievement Rings */
 .ring-legend {
   display: flex;

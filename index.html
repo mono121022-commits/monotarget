@@ -15,6 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 </head>
 <body>
   <!-- Domain-Specific Preloader -->
@@ -158,20 +159,6 @@
       </div>
     </header>
 
-    <!-- Supabase Setup Banner -->
-    <div id="supabase-setup-banner" class="setup-banner hidden" role="status">
-      <div class="setup-banner-inner">
-        <div class="setup-banner-text">
-          <strong>Supabase Setup Needed:</strong>
-          <span>Table <code>pharmacy_daily_records</code> is not created yet. Data is saved locally and will sync automatically once you run the SQL schema.</span>
-        </div>
-        <div class="setup-banner-actions">
-          <button type="button" id="copy-sql-btn" class="btn-secondary btn-sm">Copy SQL Schema</button>
-          <button type="button" id="recheck-supabase-btn" class="btn-primary btn-sm">Recheck</button>
-        </div>
-      </div>
-    </div>
-
     <main class="main-container">
       <!-- Upload Hero Card with Explicit Day / Month / Year Selector -->
       <section class="upload-hero-card" aria-label="Excel Import and Target Date">
@@ -256,7 +243,7 @@
           <div class="kpi-bento-grid" id="kpi-bento-grid"></div>
 
           <!-- Color-Coded Achievement Circles (Rings) -->
-          <article class="panel-card">
+          <article class="panel-card" id="rings-export-panel">
             <div class="panel-header wrap-header">
               <div>
                 <h3>Achievement &amp; Profit Tier Rings</h3>
@@ -267,8 +254,38 @@
                 <span class="legend-dot dot-light-green">On Track (90–99.9%)</span>
                 <span class="legend-dot dot-red">Below (&lt;90%)</span>
                 <span id="analytics-day-pill" class="day-highlight-pill mono-num">Day 15</span>
+                <button type="button" id="export-rings-png-btn" class="btn-secondary btn-sm" data-html2canvas-ignore="true">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Export HD Image</span>
+                </button>
               </div>
             </div>
+
+            <!-- Wide Context Box (Pharmacy Code + Day / Month / Year) -->
+            <div class="rings-context-banner" id="rings-context-banner">
+              <div class="ctx-item">
+                <span class="ctx-label">PHARMACY CODE</span>
+                <strong id="ctx-pharmacy-code" class="ctx-val mono-num">P0741</strong>
+              </div>
+              <div class="ctx-divider"></div>
+              <div class="ctx-item">
+                <span class="ctx-label">REPORT DATE</span>
+                <strong id="ctx-report-date" class="ctx-val mono-num">Day 15 — Dec 2026</strong>
+              </div>
+              <div class="ctx-divider"></div>
+              <div class="ctx-item">
+                <span class="ctx-label">MONTH / YEAR</span>
+                <strong id="ctx-month-year" class="ctx-val mono-num">2026-12</strong>
+              </div>
+              <div class="ctx-divider"></div>
+              <div class="ctx-item">
+                <span class="ctx-label">REGION</span>
+                <strong id="ctx-region" class="ctx-val">-</strong>
+              </div>
+            </div>
+
             <div id="achievement-rings-grid" class="rings-grid"></div>
           </article>
 

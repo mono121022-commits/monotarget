@@ -239,7 +239,6 @@ function handleLoginSubmit(e) {
 async function verifySupabase() {
   const pill = $('#supabase-status-pill');
   const text = $('#supabase-status-text');
-  const banner = $('#supabase-setup-banner');
 
   pill.className = 'status-pill status-checking';
   text.textContent = 'Checking...';
@@ -248,11 +247,6 @@ async function verifySupabase() {
   if (health.ready) {
     pill.className = 'status-pill status-ok';
     text.textContent = 'Supabase Connected';
-    banner.classList.add('hidden');
-  } else if (health.status === 'missing_table') {
-    pill.className = 'status-pill status-warn';
-    text.textContent = 'Local Cache (SQL Needed)';
-    banner.classList.remove('hidden');
   } else {
     pill.className = 'status-pill status-warn';
     text.textContent = 'Offline Cache';
@@ -331,7 +325,7 @@ async function handleExcelFiles(files) {
 
     showToast(
       saveRes.synced
-        ? `Imported & synced Day ${finalDayNum} (${state.currentMonth}) to Supabase`
+        ? `Imported & synced Day ${finalDayNum} (${state.currentMonth})`
         : `Imported & saved Day ${finalDayNum} (${state.currentMonth}) locally`
     );
   } catch (err) {
@@ -351,6 +345,16 @@ function renderAnalyticsView(raw, mapped) {
   $('#analytics-content').classList.remove('hidden');
   $('#analytics-day-pill').textContent = `Day ${mapped.day_number}`;
   $('#analytics-currency-pill').textContent = mapped.currency || 'SAR';
+
+  // Populate Wide Context Banner for HD Image Export
+  const mKey = mapped.month_key || state.currentMonth || '';
+  const [yr, mo] = mKey.split('-');
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const moLabel = mo ? `${monthNames[Number(mo) - 1] || mo} ${yr}` : mKey;
+  $('#ctx-pharmacy-code').textContent = mapped.pharmacy_code || state.pharmacyCode;
+  $('#ctx-report-date').textContent = `Day ${mapped.day_number} — ${moLabel}`;
+  $('#ctx-month-year').textContent = mKey;
+  $('#ctx-region').textContent = mapped.region || raw['Region'] || '-';
 
   const kpiCards = [
     {
@@ -870,11 +874,7 @@ function bindEvents() {
   $('#goto-history-btn').addEventListener('click', () => switchTab('history'));
   $('#trigger-upload-btn').addEventListener('click', () => $('#excel-file-input').click());
 
-  $('#copy-sql-btn').addEventListener('click', async () => {
-    await navigator.clipboard.writeText(SQL_SCHEMA_SNIPPET);
-    showToast('SQL schema copied — paste it into Supabase SQL Editor');
-  });
-  $('#recheck-supabase-btn').addEventListener('click', verifySupabase);
+  $('#supabase-status-pill').addEventListener('click', verifySupabase);
 
   const dz = $('#excel-dropzone');
   const fileInput = $('#excel-file-input');
@@ -1050,6 +1050,39 @@ function bindEvents() {
 
   $$('.modal-close-btn').forEach((btn) => {
     btn.addEventListener('click', () => btn.closest('.modal-backdrop').classList.add('hidden'));
+  });
+
+  // Export Achievement & Profit Tier Rings as 3x HD PNG
+  $('#export-rings-png-btn').addEventListener('click', async () => {
+    const panel = $('#rings-export-panel');
+    const btn = $('#export-rings-png-btn');
+    if (!window.html2canvas || !panel) {
+      showToast('Image export library is still loading, please try again.');
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const canvas = await window.html2canvas(panel, {
+        scale: 3,
+        backgroundColor: '#FFFFFF',
+        useCORS: true,
+        logging: false,
+      });
+      const rec = state.activeMappedRecord;
+      const mKey = rec?.month_key || state.currentMonth;
+      const dayNum = rec?.day_number || 'report';
+      const link = document.createElement('a');
+      link.download = `MonoTarget_${state.pharmacyCode}_${mKey}_Day${dayNum}.png`;
+      link.href = canvas.toDataURL('image/png', 1.0);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      showToast('Exported HD Achievement Rings image (.png)');
+    } catch (err) {
+      showToast(`Image export failed: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   // Export Day Scope Controls
