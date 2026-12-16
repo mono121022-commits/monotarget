@@ -104,7 +104,9 @@ export async function parseSalesExcelFile(file) {
   }
 
   const parsedEntries = validRows.map((row) => {
-    const pharmacyCode = String(row['Location'] || row['Pharmacy'] || row['Code'] || '').trim().toUpperCase();
+    const rawCode = String(row['Location'] || row['Pharmacy'] || row['Code'] || '').trim().toUpperCase().replace(/[\s_-]+/g, '');
+    const codeMatch = rawCode.match(/^P?0*(\d+)$/);
+    const pharmacyCode = codeMatch ? `P${codeMatch[1].padStart(4, '0')}` : rawCode;
     const monthKey = parseExcelMonth(row['Month']);
     const dayNum = Math.max(1, Math.min(31, Math.round(Number(row['Days'] ?? row['Day'] ?? 1))));
 

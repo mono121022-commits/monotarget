@@ -19,8 +19,18 @@ import {
 const today = new Date();
 const defaultMonthKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
 
+function normalizePharmacyCode(raw) {
+  const cleaned = String(raw || '').trim().toUpperCase().replace(/[\s_-]+/g, '');
+  if (!cleaned) return '';
+  const match = cleaned.match(/^P?0*(\d+)$/);
+  if (match) {
+    return `P${match[1].padStart(4, '0')}`;
+  }
+  return cleaned;
+}
+
 const state = {
-  pharmacyCode: localStorage.getItem('mono_pharmacy_code') || '',
+  pharmacyCode: normalizePharmacyCode(localStorage.getItem('mono_pharmacy_code') || ''),
   pharmacistName: localStorage.getItem('mono_pharmacist_name') || '',
   activeTab: 'analytics',
   currentMonth: defaultMonthKey,
@@ -208,7 +218,7 @@ function handleLoginSubmit(e) {
   const codeInput = $('#pharmacy-code-input');
   const nameInput = $('#pharmacist-name-input');
   const errEl = $('#login-error');
-  const code = codeInput.value.trim().toUpperCase();
+  const code = normalizePharmacyCode(codeInput.value);
 
   if (!code || code.length < 2) {
     errEl.textContent = 'Please enter a valid Pharmacy Code (e.g. P0741).';
