@@ -1052,7 +1052,7 @@ function bindEvents() {
     btn.addEventListener('click', () => btn.closest('.modal-backdrop').classList.add('hidden'));
   });
 
-  // Export Achievement & Profit Tier Rings as 3x HD PNG
+  // Export Achievement & Profit Tier Rings as Exact A4 Landscape (3508x2480 @ 300 DPI)
   $('#export-rings-png-btn').addEventListener('click', async () => {
     const panel = $('#rings-export-panel');
     const btn = $('#export-rings-png-btn');
@@ -1061,9 +1061,46 @@ function bindEvents() {
       return;
     }
     btn.disabled = true;
+
+    // Build off-screen A4 Landscape stage (297mm x 210mm => 1754 x 1240 @ 150dpi, x2 => 3508 x 2480 @ 300dpi)
+    const stage = document.createElement('div');
+    stage.style.cssText = [
+      'position:fixed',
+      'left:-9999px',
+      'top:0',
+      'width:1754px',
+      'height:1240px',
+      'padding:48px 56px',
+      'background:#FFFFFF',
+      'box-sizing:border-box',
+      'display:flex',
+      'flex-direction:column',
+      'justify-content:space-between',
+      'font-family:"Plus Jakarta Sans",system-ui,sans-serif',
+      'z-index:-1',
+    ].join(';');
+
+    const clone = panel.cloneNode(true);
+    clone.style.cssText = 'border:2px solid rgba(5,150,105,0.22);border-radius:22px;padding:34px 38px;box-shadow:none;height:100%;display:flex;flex-direction:column;justify-content:space-between;background:#FFFFFF;';
+    const btnInClone = clone.querySelector('#export-rings-png-btn');
+    if (btnInClone) btnInClone.remove();
+
+    const gridInClone = clone.querySelector('#achievement-rings-grid');
+    if (gridInClone) {
+      gridInClone.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:20px;flex:1;align-content:center;';
+    }
+    clone.querySelectorAll('.ring-card').forEach((card) => {
+      card.style.padding = '18px 14px';
+    });
+
+    stage.appendChild(clone);
+    document.body.appendChild(stage);
+
     try {
-      const canvas = await window.html2canvas(panel, {
-        scale: 3,
+      const canvas = await window.html2canvas(stage, {
+        scale: 2,
+        width: 1754,
+        height: 1240,
         backgroundColor: '#FFFFFF',
         useCORS: true,
         logging: false,
@@ -1072,15 +1109,16 @@ function bindEvents() {
       const mKey = rec?.month_key || state.currentMonth;
       const dayNum = rec?.day_number || 'report';
       const link = document.createElement('a');
-      link.download = `MonoTarget_${state.pharmacyCode}_${mKey}_Day${dayNum}.png`;
+      link.download = `MonoTarget_A4_${state.pharmacyCode}_${mKey}_Day${dayNum}.png`;
       link.href = canvas.toDataURL('image/png', 1.0);
       document.body.appendChild(link);
       link.click();
       link.remove();
-      showToast('Exported HD Achievement Rings image (.png)');
+      showToast('Exported A4 Landscape HD image (.png)');
     } catch (err) {
       showToast(`Image export failed: ${err.message}`);
     } finally {
+      stage.remove();
       btn.disabled = false;
     }
   });
