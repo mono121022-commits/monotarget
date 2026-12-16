@@ -1052,59 +1052,72 @@ function bindEvents() {
     btn.addEventListener('click', () => btn.closest('.modal-backdrop').classList.add('hidden'));
   });
 
-  // Export Achievement & Profit Tier Rings as Exact A4 Landscape (3508x2480 @ 300 DPI)
-  $('#export-rings-png-btn').addEventListener('click', async () => {
+  // Shared Helper: Build Exact A4 Landscape Canvas (1160x820 @ scale 3 => 3480x2460, zero bottom gap)
+  async function buildA4RingsCanvas() {
     const panel = $('#rings-export-panel');
-    const btn = $('#export-rings-png-btn');
     if (!window.html2canvas || !panel) {
-      showToast('Image export library is still loading, please try again.');
-      return;
+      throw new Error('Image export library is still loading, please try again.');
     }
-    btn.disabled = true;
 
-    // Build off-screen A4 Landscape stage (297mm x 210mm => 1754 x 1240 @ 150dpi, x2 => 3508 x 2480 @ 300dpi)
     const stage = document.createElement('div');
     stage.style.cssText = [
       'position:fixed',
       'left:-9999px',
       'top:0',
-      'width:1754px',
-      'height:1240px',
-      'padding:48px 56px',
+      'width:1160px',
+      'height:820px',
+      'padding:22px 26px',
       'background:#FFFFFF',
       'box-sizing:border-box',
       'display:flex',
       'flex-direction:column',
-      'justify-content:space-between',
       'font-family:"Plus Jakarta Sans",system-ui,sans-serif',
       'z-index:-1',
     ].join(';');
 
     const clone = panel.cloneNode(true);
-    clone.style.cssText = 'border:2px solid rgba(5,150,105,0.22);border-radius:22px;padding:34px 38px;box-shadow:none;height:100%;display:flex;flex-direction:column;justify-content:space-between;background:#FFFFFF;';
-    const btnInClone = clone.querySelector('#export-rings-png-btn');
-    if (btnInClone) btnInClone.remove();
+    clone.style.cssText = 'border:1.5px solid rgba(5,150,105,0.22);border-radius:18px;padding:20px 22px;box-shadow:none;height:100%;display:flex;flex-direction:column;gap:14px;background:#FFFFFF;';
+    clone.querySelectorAll('[data-html2canvas-ignore="true"]').forEach((el) => el.remove());
+
+    const headerInClone = clone.querySelector('.panel-header');
+    if (headerInClone) headerInClone.style.marginBottom = '0';
+    const bannerInClone = clone.querySelector('#rings-context-banner');
+    if (bannerInClone) {
+      bannerInClone.style.marginBottom = '0';
+      bannerInClone.style.padding = '14px 18px';
+    }
 
     const gridInClone = clone.querySelector('#achievement-rings-grid');
     if (gridInClone) {
-      gridInClone.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:20px;flex:1;align-content:center;';
+      gridInClone.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:14px;flex:1;';
     }
     clone.querySelectorAll('.ring-card').forEach((card) => {
-      card.style.padding = '18px 14px';
+      card.style.cssText += ';justify-content:center;padding:12px 10px;';
     });
 
     stage.appendChild(clone);
     document.body.appendChild(stage);
 
     try {
-      const canvas = await window.html2canvas(stage, {
-        scale: 2,
-        width: 1754,
-        height: 1240,
+      return await window.html2canvas(stage, {
+        scale: 3,
+        width: 1160,
+        height: 820,
         backgroundColor: '#FFFFFF',
         useCORS: true,
         logging: false,
       });
+    } finally {
+      stage.remove();
+    }
+  }
+
+  // Export Achievement & Profit Tier Rings as A4 Landscape PNG
+  $('#export-rings-png-btn').addEventListener('click', async () => {
+    const btn = $('#export-rings-png-btn');
+    btn.disabled = true;
+    try {
+      const canvas = await buildA4RingsCanvas();
       const rec = state.activeMappedRecord;
       const mKey = rec?.month_key || state.currentMonth;
       const dayNum = rec?.day_number || 'report';
@@ -1118,7 +1131,42 @@ function bindEvents() {
     } catch (err) {
       showToast(`Image export failed: ${err.message}`);
     } finally {
-      stage.remove();
+      btn.disabled = false;
+    }
+  });
+
+  // Print the exact A4 Landscape Rings Sheet
+  $('#print-rings-a4-btn').addEventListener('click', async () => {
+    const btn = $('#print-rings-a4-btn');
+    btn.disabled = true;
+    try {
+      const canvas = await buildA4RingsCanvas();
+      const dataUrl = canvas.toDataURL('image/png', 1.0);
+
+      const printFrame = document.createElement('iframe');
+      printFrame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+      document.body.appendChild(printFrame);
+
+      const doc = printFrame.contentWindow.document;
+      doc.open();
+      doc.write(`<!DOCTYPE html><html><head><title>MonoTarget A4 Print</title>
+        <style>
+          @page { size: A4 landscape; margin: 0; }
+          html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #fff; display: flex; align-items: center; justify-content: center; }
+          img { width: 100%; height: 100%; object-fit: contain; display: block; }
+        </style></head><body>
+        <img src="${dataUrl}" />
+        </body></html>`);
+      doc.close();
+
+      printFrame.contentWindow.focus();
+      setTimeout(() => {
+        printFrame.contentWindow.print();
+        setTimeout(() => printFrame.remove(), 1500);
+      }, 250);
+    } catch (err) {
+      showToast(`Print failed: ${err.message}`);
+    } finally {
       btn.disabled = false;
     }
   });
