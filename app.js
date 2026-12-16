@@ -70,17 +70,17 @@ function formatPct(val) {
 function getStatusColor(pct, metricKey = '') {
   if (metricKey === 'own_brand_share') {
     if (pct >= 50) {
-      return { stroke: '#065F46', badge: 'badge-pass', text: 'Achieved (50%+)', cellCls: 'pct-cell-dark-green' };
+      return { stroke: '#065F46', badge: 'badge-pass', text: 'Achieved (50%+)', cellCls: 'pct-cell-dark-green', ringCls: 'ring-status-dark-green' };
     }
-    return { stroke: '#DC2626', badge: 'badge-low', text: 'Below (<50%)', cellCls: 'pct-cell-red' };
+    return { stroke: '#DC2626', badge: 'badge-low', text: 'Below (<50%)', cellCls: 'pct-cell-red', ringCls: 'ring-status-red' };
   }
   if (pct >= 100) {
-    return { stroke: '#065F46', badge: 'badge-pass', text: 'Achieved', cellCls: 'pct-cell-dark-green' };
+    return { stroke: '#065F46', badge: 'badge-pass', text: 'Achieved', cellCls: 'pct-cell-dark-green', ringCls: 'ring-status-dark-green' };
   }
   if (pct >= 90) {
-    return { stroke: '#22C55E', badge: 'badge-warn', text: 'On Track', cellCls: 'pct-cell-light-green' };
+    return { stroke: '#22C55E', badge: 'badge-warn', text: 'On Track', cellCls: 'pct-cell-light-green', ringCls: 'ring-status-light-green' };
   }
-  return { stroke: '#DC2626', badge: 'badge-low', text: 'Below (<90%)', cellCls: 'pct-cell-red' };
+  return { stroke: '#DC2626', badge: 'badge-low', text: 'Below (<90%)', cellCls: 'pct-cell-red', ringCls: 'ring-status-red' };
 }
 
 function showToast(message, undoCallback = null) {
@@ -443,7 +443,7 @@ function renderAnalyticsView(raw, mapped) {
       const offset = circumference - (clamped / 100) * circumference;
       const st = getStatusColor(r.val, r.key || '');
       return `
-        <div class="ring-card ${r.exported ? 'is-exported' : ''}">
+        <div class="ring-card ${st.ringCls} ${r.exported ? 'is-exported' : ''}">
           ${r.exported ? '<span class="export-tag">EXPORT</span>' : ''}
           <div class="ring-svg-wrap">
             <svg viewBox="0 0 92 92" width="92" height="92">

@@ -1324,9 +1324,19 @@ button {
   box-shadow: var(--shadow-sm);
 }
 
-.ring-card.is-exported {
-  background: linear-gradient(180deg, #F0FDF7 0%, #FFFFFF 100%);
-  border: 1.5px solid rgba(5, 150, 105, 0.35);
+.ring-card.ring-status-dark-green {
+  border: 2.5px solid #065F46;
+  background: linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 100%);
+}
+
+.ring-card.ring-status-light-green {
+  border: 2.5px solid #22C55E;
+  background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 100%);
+}
+
+.ring-card.ring-status-red {
+  border: 2.5px solid #DC2626;
+  background: linear-gradient(180deg, #FEF2F2 0%, #FFFFFF 100%);
 }
 
 .export-tag, .export-tag-inline {
