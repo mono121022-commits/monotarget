@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Numo Pharmacy — Sales & Achievement Analytics</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+</head>
+<body>
+  <!-- Domain-Specific Preloader -->
+  <div id="preloader" class="preloader" aria-hidden="true">
+    <div class="preloader-curtain preloader-curtain-top"></div>
+    <div class="preloader-curtain preloader-curtain-bottom"></div>
+    <div class="preloader-core">
+      <svg class="preloader-capsule" viewBox="0 0 120 120" width="90" height="90" fill="none">
+        <defs>
+          <linearGradient id="capGrad" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#059669" />
+            <stop offset="100%" stop-color="#0284C7" />
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="60" r="50" stroke="rgba(5,150,105,0.16)" stroke-width="6" />
+        <circle id="preloader-ring" cx="60" cy="60" r="50" stroke="url(#capGrad)" stroke-width="6" stroke-linecap="round"
+          stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)" />
+        <path id="preloader-pulse" d="M28 62 H43 L50 44 L58 76 L66 52 L73 62 H92"
+          stroke="#059669" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"
+          stroke-dasharray="140" stroke-dashoffset="140" />
+      </svg>
+      <div class="preloader-meta">
+        <span class="preloader-label">Loading Pharmacy Telemetry</span>
+        <span id="preloader-pct" class="preloader-pct mono-num">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Login Screen -->
+  <section id="login-screen" class="login-screen hidden" aria-label="Pharmacy Login">
+    <div class="login-card">
+      <div class="login-brand">
+        <svg class="brand-svg" viewBox="0 0 64 64" width="52" height="52" fill="none">
+          <defs>
+            <linearGradient id="logoBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#059669" />
+              <stop offset="100%" stop-color="#047857" />
+            </linearGradient>
+          </defs>
+          <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#logoBg)" />
+          <rect x="18" y="34" width="6" height="14" rx="3" fill="#A7F3D0" />
+          <rect x="29" y="25" width="6" height="23" rx="3" fill="#D1FAE5" />
+          <rect x="40" y="16" width="6" height="32" rx="3" fill="#FFFFFF" />
+          <circle cx="43" cy="12" r="2.5" fill="#FDE68A" />
+        </svg>
+        <div>
+          <h1 class="login-title">Numo Pharmacy</h1>
+          <p class="login-subtitle">Sales &amp; Daily Achievement Command Center</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="login-form" novalidate>
+        <div class="field-group">
+          <label for="pharmacy-code-input">Pharmacy Code</label>
+          <div class="input-with-icon">
+            <svg class="field-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4M9 9v.01M9 12v.01M9 15v.01M9 18v.01" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <input id="pharmacy-code-input" type="text" autocomplete="username" placeholder="e.g. P0741" required />
+          </div>
+          <span id="login-error" class="field-error hidden"></span>
+        </div>
+
+        <div class="field-group">
+          <label for="pharmacist-name-input">Pharmacist / Branch Note (Optional)</label>
+          <input id="pharmacist-name-input" type="text" autocomplete="name" placeholder="e.g. Dr. Ahmed — Hofuf" />
+        </div>
+
+        <button type="submit" id="login-submit-btn" class="btn-primary btn-full">
+          <span>Sign In to Dashboard</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </form>
+
+      <div class="login-quick-picks">
+        <span class="quick-label">Quick Access:</span>
+        <button type="button" class="chip-btn mono-num" data-quick-code="P0741">P0741</button>
+        <button type="button" class="chip-btn mono-num" data-quick-code="P0742">P0742</button>
+        <button type="button" class="chip-btn mono-num" data-quick-code="P0105">P0105</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="top-header">
+      <div class="header-inner">
+        <div class="brand-cluster">
+          <svg class="brand-logo-animated" viewBox="0 0 48 48" width="38" height="38" fill="none">
+            <defs>
+              <linearGradient id="navLogoGrad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#059669" />
+                <stop offset="100%" stop-color="#0284C7" />
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#navLogoGrad)" />
+            <rect class="logo-bar-1" x="12" y="25" width="5" height="12" rx="2.5" fill="#A7F3D0" />
+            <rect class="logo-bar-2" x="21.5" y="18" width="5" height="19" rx="2.5" fill="#D1FAE5" />
+            <rect class="logo-bar-3" x="31" y="11" width="5" height="26" rx="2.5" fill="#FFFFFF" />
+          </svg>
+          <div class="brand-text">
+            <span class="brand-name">Numo Pharmacy</span>
+            <span class="brand-tag">Sales &amp; Achievement Analytics</span>
+          </div>
+        </div>
+
+        <nav class="main-nav" aria-label="Primary Navigation">
+          <button type="button" class="nav-tab active" data-tab="analytics">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 3v18h18M7 16l4-4 4 4 6-6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Analytics</span>
+          </button>
+          <button type="button" class="nav-tab" data-tab="excel-full">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9" stroke-linecap="round"/>
+            </svg>
+            <span>All Excel Data</span>
+          </button>
+          <button type="button" class="nav-tab" data-tab="history">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18" stroke-linecap="round"/>
+            </svg>
+            <span>History</span>
+          </button>
+          <button type="button" class="nav-tab" data-tab="export">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Selective Export</span>
+          </button>
+        </nav>
+
+        <div class="header-actions">
+          <button type="button" id="supabase-status-pill" class="status-pill status-checking" title="Supabase Connection Status">
+            <span class="status-dot"></span>
+            <span id="supabase-status-text">Checking...</span>
+          </button>
+          <div class="pharmacy-badge">
+            <span class="badge-label">Branch</span>
+            <span id="active-pharmacy-code" class="mono-num badge-code">P0741</span>
+          </div>
+          <button type="button" id="logout-btn" class="btn-ghost btn-icon-only" title="Sign Out" aria-label="Sign Out">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Supabase Setup Banner -->
+    <div id="supabase-setup-banner" class="setup-banner hidden" role="status">
+      <div class="setup-banner-inner">
+        <div class="setup-banner-text">
+          <strong>Supabase Setup Needed:</strong>
+          <span>Table <code>pharmacy_daily_records</code> is not created yet. Data is saved locally and will sync automatically once you run the SQL schema.</span>
+        </div>
+        <div class="setup-banner-actions">
+          <button type="button" id="copy-sql-btn" class="btn-secondary btn-sm">Copy SQL Schema</button>
+          <button type="button" id="recheck-supabase-btn" class="btn-primary btn-sm">Recheck</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="main-container">
+      <!-- Upload Hero Card with Explicit Day / Month / Year Selector -->
+      <section class="upload-hero-card" aria-label="Excel Import and Target Date">
+        <div class="upload-hero-info">
+          <div class="upload-icon-wrap">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+              <defs>
+                <linearGradient id="xlGrad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#10B981" />
+                  <stop offset="100%" stop-color="#047857" />
+                </linearGradient>
+              </defs>
+              <rect x="6" y="4" width="36" height="40" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+              <path d="M16 18h16M16 26h16M16 34h10" stroke="#059669" stroke-width="2.5" stroke-linecap="round" />
+              <circle cx="36" cy="36" r="10" fill="url(#xlGrad)" />
+              <path d="M36 40v-8m0 0-3 3m3-3 3 3" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div>
+            <h2 class="upload-title">Import Daily Sales Achievement Excel</h2>
+            <p class="upload-desc">
+              Upload your <span class="mono-num">.xlsx / .xls</span> report to inspect all <span class="mono-num">63</span> columns, view color-coded achievement rings, and save to the selected Day / Month / Year.
+            </p>
+
+            <!-- Target Date Controls (Default: Today) -->
+            <div class="upload-date-bar">
+              <div class="date-field">
+                <label for="upload-day-select">Day</label>
+                <select id="upload-day-select" class="select-control mono-num"></select>
+              </div>
+              <div class="date-field">
+                <label for="upload-month-select">Month</label>
+                <select id="upload-month-select" class="select-control mono-num"></select>
+              </div>
+              <div class="date-field">
+                <label for="upload-year-select">Year</label>
+                <select id="upload-year-select" class="select-control mono-num"></select>
+              </div>
+              <label class="auto-date-toggle" title="Use Day &amp; Month from Excel file if available">
+                <input type="checkbox" id="auto-detect-date-cb" checked />
+                <span>Auto-detect from Excel</span>
+              </label>
+            </div>
+
+            <div id="active-file-meta" class="active-file-meta hidden">
+              <span class="meta-pill">File: <strong id="meta-filename">-</strong></span>
+              <span class="meta-pill">Period: <strong id="meta-month" class="mono-num">-</strong></span>
+              <span class="meta-pill">Day: <strong id="meta-day" class="mono-num">-</strong></span>
+              <span class="meta-pill">Region: <strong id="meta-region">-</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div id="excel-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select or drop Excel file">
+          <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" hidden />
+          <div class="dropzone-content">
+            <span class="dropzone-cta">Drop Excel file here or click to browse</span>
+            <span class="dropzone-hint">Sales_Achievement_*.xlsx</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 1: Analytics & Achievement Rings -->
+      <section id="tab-analytics" class="tab-panel active" aria-label="Analytics Dashboard">
+        <div id="analytics-empty" class="empty-state-card">
+          <svg viewBox="0 0 120 120" width="90" height="90" fill="none">
+            <circle cx="60" cy="60" r="48" fill="#ECFDF5" />
+            <rect x="34" y="30" width="52" height="60" rx="8" fill="#FFFFFF" stroke="#059669" stroke-width="2.5" />
+            <rect x="44" y="62" width="8" height="18" rx="2" fill="#A7F3D0" />
+            <rect x="56" y="50" width="8" height="30" rx="2" fill="#34D399" />
+            <rect x="68" y="40" width="8" height="40" rx="2" fill="#059669" />
+          </svg>
+          <h3>No Excel Data Loaded Yet</h3>
+          <p>Upload your daily Sales Achievement Excel file above to view color-coded achievement circles, cash contribution, incentives, and export-ready metrics.</p>
+          <div class="empty-actions">
+            <button type="button" id="trigger-upload-btn" class="btn-primary">Upload Excel File</button>
+            <button type="button" id="goto-history-btn" class="btn-secondary">Open Monthly History</button>
+          </div>
+        </div>
+
+        <div id="analytics-content" class="hidden">
+          <!-- Primary KPI Bento Strip -->
+          <div class="kpi-bento-grid" id="kpi-bento-grid"></div>
+
+          <!-- Color-Coded Achievement Circles (Rings) -->
+          <article class="panel-card">
+            <div class="panel-header wrap-header">
+              <div>
+                <h3>Achievement &amp; Profit Tier Rings</h3>
+                <p class="panel-sub">Color-coded progress circles: Dark Green (&ge;100%), Light Green (90–99.9%), Red (&lt;90%). Metrics marked <span class="export-tag-inline">EXPORT</span> are included in your daily tracker sheet.</p>
+              </div>
+              <div class="ring-legend">
+                <span class="legend-dot dot-dark-green">Achieved (&ge;100%)</span>
+                <span class="legend-dot dot-light-green">On Track (90–99.9%)</span>
+                <span class="legend-dot dot-red">Below (&lt;90%)</span>
+                <span id="analytics-day-pill" class="day-highlight-pill mono-num">Day 15</span>
+              </div>
+            </div>
+            <div id="achievement-rings-grid" class="rings-grid"></div>
+          </article>
+
+          <!-- Incentives & Profit + Charts -->
+          <div class="analytics-two-col">
+            <article class="panel-card">
+              <div class="panel-header">
+                <div>
+                  <h3>Profit &amp; Pharmacist Incentives</h3>
+                  <p class="panel-sub">Actual vs Expected profit and deserved incentive breakdown</p>
+                </div>
+                <span id="analytics-currency-pill" class="currency-pill mono-num">SAR</span>
+              </div>
+              <div id="incentives-summary" class="incentives-grid"></div>
+            </article>
+
+            <article class="panel-card">
+              <div class="panel-header">
+                <div>
+                  <h3>Cash Contribution Breakdown</h3>
+                  <p class="panel-sub">Cash C-Diamond, Gold, Silver, and Private Label (PL)</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="cash-tier-chart"></canvas>
+              </div>
+            </article>
+          </div>
+
+          <article class="panel-card">
+            <div class="panel-header">
+              <h3>Achievement % Comparison vs 100% Target</h3>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="achievement-bar-chart"></canvas>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 2: All 63 Excel Columns Explorer -->
+      <section id="tab-excel-full" class="tab-panel" aria-label="All Excel Columns">
+        <article class="panel-card">
+          <div class="panel-header wrap-header">
+            <div>
+              <h3>All Excel Columns (<span id="total-cols-count" class="mono-num">0</span> Columns)</h3>
+              <p class="panel-sub">Full extracted dataset. Columns highlighted with <span class="export-tag-inline">EXPORT</span> are mapped to your selective tracker export.</p>
+            </div>
+            <div class="toolbar-controls">
+              <div class="search-box">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3" stroke-linecap="round"/>
+                </svg>
+                <input type="search" id="excel-col-search" placeholder="Search column name..." />
+              </div>
+              <select id="excel-category-filter" class="select-control" aria-label="Filter by category">
+                <option value="all">All Categories</option>
+                <option value="exported">Exported Tracker Columns Only</option>
+                <option value="meta">General &amp; Store Info</option>
+                <option value="sales">Sales &amp; Targets (TS / MC)</option>
+                <option value="tiers">Profit Tiers (Diamond / Gold / Silver)</option>
+                <option value="programs">Programs (Casurance / OB / Nupco)</option>
+                <option value="cash">Cash Contribution (Cash C-)</option>
+                <option value="incentives">Incentives</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="excel-full-empty" class="empty-inline">
+            <span>Upload an Excel file to inspect all 63 columns and values here.</span>
+          </div>
+          <div id="excel-full-grid" class="all-columns-grid hidden"></div>
+        </article>
+      </section>
+
+      <!-- TAB 3: Monthly History, Inline Edit & Past Days -->
+      <section id="tab-history" class="tab-panel" aria-label="Monthly History">
+        <article class="panel-card">
+          <div class="panel-header wrap-header">
+            <div>
+              <h3>Monthly History &amp; Daily Log</h3>
+              <p class="panel-sub">Select any month to inspect daily records, edit numbers inline, or add past days</p>
+            </div>
+            <div class="toolbar-controls">
+              <label class="inline-label" for="history-month-picker">Month:</label>
+              <input type="month" id="history-month-picker" class="input-control mono-num" />
+              <button type="button" id="open-range-modal-btn" class="btn-primary">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 5v14M5 12h14" stroke-linecap="round"/>
+                </svg>
+                <span>Add Past Days</span>
+              </button>
+              <button type="button" id="clear-month-btn" class="btn-danger-outline">Clear Month</button>
+            </div>
+          </div>
+
+          <div id="history-chart-box" class="history-chart-box hidden">
+            <canvas id="history-trend-chart"></canvas>
+          </div>
+
+          <div id="history-loading" class="skeleton-rows hidden">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line"></div>
+          </div>
+
+          <div id="history-empty" class="empty-inline hidden">
+            <span>No days recorded for this month yet. Upload an Excel file or click "Add Past Days".</span>
+          </div>
+
+          <div id="history-table-wrap" class="table-responsive hidden">
+            <table class="data-table" id="history-table">
+              <thead>
+                <tr>
+                  <th>Day</th>
+                  <th>TS Target</th>
+                  <th>TS%</th>
+                  <th>Casurance%</th>
+                  <th>Nupco %</th>
+                  <th>Own Brand Target</th>
+                  <th>Own Brand Ach%</th>
+                  <th>Own Brand Share</th>
+                  <th>Boosting Diamond %</th>
+                  <th>Boosting Gold%</th>
+                  <th>Boosting Silver%</th>
+                  <th>Monthly Growth</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 4: Selective Excel Export (Month / Specific Days / Range) -->
+      <section id="tab-export" class="tab-panel" aria-label="Selective Excel Export">
+        <article class="panel-card">
+          <div class="panel-header wrap-header">
+            <div>
+              <h3>Selective Excel Export (.xlsx)</h3>
+              <p class="panel-sub">Choose which columns and which days (Full Month, Specific Days, or Day Range) to export</p>
+            </div>
+            <div class="toolbar-controls">
+              <button type="button" id="preset-photo-cols-btn" class="btn-secondary">Tracker Preset (12 Cols)</button>
+              <button type="button" id="select-all-export-cols-btn" class="btn-ghost">Select All Cols</button>
+            </div>
+          </div>
+
+          <div class="export-config-grid">
+            <div class="export-left-col">
+              <div class="export-cols-box">
+                <h4>1. Columns to Export</h4>
+                <div id="export-columns-checklist" class="checklist-grid"></div>
+              </div>
+
+              <div class="export-days-box">
+                <div class="export-days-header">
+                  <h4>2. Days Scope</h4>
+                  <div class="day-scope-tabs" role="tablist">
+                    <button type="button" class="scope-btn active" data-day-scope="all">Full Month</button>
+                    <button type="button" class="scope-btn" data-day-scope="range">Day Range</button>
+                    <button type="button" class="scope-btn" data-day-scope="pick">Pick Specific Days</button>
+                  </div>
+                </div>
+
+                <!-- Day Range Filter -->
+                <div id="export-scope-range" class="scope-panel hidden">
+                  <div class="range-row">
+                    <div class="field-group">
+                      <label for="export-from-day">From Day</label>
+                      <input type="number" id="export-from-day" min="1" max="31" value="1" class="input-control mono-num" />
+                    </div>
+                    <div class="field-group">
+                      <label for="export-to-day">To Day</label>
+                      <input type="number" id="export-to-day" min="1" max="31" value="31" class="input-control mono-num" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Pick Specific Days -->
+                <div id="export-scope-pick" class="scope-panel hidden">
+                  <div id="export-days-pills" class="days-pick-grid"></div>
+                </div>
+
+                <!-- Full Month Info -->
+                <div id="export-scope-all" class="scope-panel">
+                  <p class="hint-text">All recorded days in the selected month will be exported in ascending order (Day 1 to 31).</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="export-action-box">
+              <h4>Export Summary</h4>
+              <div class="field-group">
+                <label for="export-month-input">Month to Export</label>
+                <input type="month" id="export-month-input" class="input-control mono-num" />
+              </div>
+              <div class="export-summary-box">
+                <div>Available Days in Month: <strong id="export-days-count" class="mono-num">0</strong></div>
+                <div>Days Selected for Export: <strong id="export-selected-days-count" class="mono-num">0</strong></div>
+                <div>Columns Selected: <strong id="export-cols-count" class="mono-num">12</strong></div>
+              </div>
+              <button type="button" id="download-xlsx-btn" class="btn-primary btn-full">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Export Styled Excel (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Add Past Days -->
+  <div id="past-days-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="past-days-modal-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="past-days-modal-title">Add Past Days to Monthly History</h3>
+        <button type="button" class="btn-ghost btn-icon-only modal-close-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="mode-switcher" role="tablist">
+        <button type="button" class="mode-tab active" data-entry-mode="range">Range (Single Value)</button>
+        <button type="button" class="mode-tab" data-entry-mode="per-day">Day by Day</button>
+      </div>
+
+      <div class="modal-body">
+        <form id="range-entry-form" class="entry-form">
+          <div class="range-row">
+            <div class="field-group">
+              <label for="range-from-day">From Day</label>
+              <input type="number" id="range-from-day" min="1" max="31" value="1" class="input-control mono-num" required />
+            </div>
+            <div class="field-group">
+              <label for="range-to-day">To Day</label>
+              <input type="number" id="range-to-day" min="1" max="31" value="14" class="input-control mono-num" required />
+            </div>
+          </div>
+          <div id="range-fields-grid" class="fields-grid-3"></div>
+          <div class="modal-footer">
+            <button type="button" class="btn-ghost modal-close-btn">Cancel</button>
+            <button type="submit" id="save-range-btn" class="btn-primary">Save Range</button>
+          </div>
+        </form>
+
+        <div id="per-day-entry-panel" class="hidden">
+          <div class="per-day-toolbar">
+            <button type="button" id="add-day-row-btn" class="btn-secondary btn-sm">+ Add Day Row</button>
+            <span class="hint-text">Enter day number (1–31) and values, then save all rows</span>
+          </div>
+          <div class="table-responsive modal-table-wrap">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th>Day</th>
+                  <th>TS Target</th>
+                  <th>TS%</th>
+                  <th>Casurance%</th>
+                  <th>Nupco%</th>
+                  <th>Own Brand Target</th>
+                  <th>Own Brand Ach%</th>
+                  <th>Own Brand Share</th>
+                  <th>Diamond%</th>
+                  <th>Gold%</th>
+                  <th>Silver%</th>
+                  <th>Growth</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="per-day-tbody"></tbody>
+            </table>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-ghost modal-close-btn">Cancel</button>
+            <button type="button" id="save-per-day-btn" class="btn-primary">Save All Days</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Single Day -->
+  <div id="edit-day-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-day-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="edit-day-title">Edit Day <span id="edit-day-badge" class="mono-num"></span></h3>
+        <button type="button" class="btn-ghost btn-icon-only modal-close-btn" aria-label="Close">✕</button>
+      </div>
+      <form id="edit-day-form" class="modal-body">
+        <input type="hidden" id="edit-day-number" />
+        <div id="edit-fields-grid" class="fields-grid-3"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-ghost modal-close-btn">Cancel</button>
+          <button type="submit" id="save-edit-day-btn" class="btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Custom CSS-Art Destructive Confirmation -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-card modal-sm">
+      <div class="confirm-art">
+        <div class="confirm-ring"></div>
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#DC2626" stroke-width="2">
+          <path d="M3 6h18M8 6V4h8v2m-9 0v14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h3 id="confirm-title" class="confirm-title">Confirm Delete</h3>
+      <p id="confirm-message" class="confirm-message">Are you sure you want to delete this record?</p>
+      <div class="modal-footer center-footer">
+        <button type="button" id="confirm-cancel-btn" class="btn-ghost">Cancel</button>
+        <button type="button" id="confirm-ok-btn" class="btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
