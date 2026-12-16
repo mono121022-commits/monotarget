@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Numo Pharmacy — Sales & Achievement Analytics</title>
+  <title>MonoTarget — Pharmacy Sales & Achievement Analytics</title>
+  <link rel="icon" type="image/jpeg" href="assets/monotarget-logo.jpg" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -46,22 +47,12 @@
   <section id="login-screen" class="login-screen hidden" aria-label="Pharmacy Login">
     <div class="login-card">
       <div class="login-brand">
-        <svg class="brand-svg" viewBox="0 0 64 64" width="52" height="52" fill="none">
-          <defs>
-            <linearGradient id="logoBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#059669" />
-              <stop offset="100%" stop-color="#047857" />
-            </linearGradient>
-          </defs>
-          <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#logoBg)" />
-          <rect x="18" y="34" width="6" height="14" rx="3" fill="#A7F3D0" />
-          <rect x="29" y="25" width="6" height="23" rx="3" fill="#D1FAE5" />
-          <rect x="40" y="16" width="6" height="32" rx="3" fill="#FFFFFF" />
-          <circle cx="43" cy="12" r="2.5" fill="#FDE68A" />
-        </svg>
+        <div class="login-3d-badge">
+          <img src="assets/monotarget-logo.jpg" alt="MonoTarget 3D Emblem" class="asset-float" />
+        </div>
         <div>
-          <h1 class="login-title">Numo Pharmacy</h1>
-          <p class="login-subtitle">Sales &amp; Daily Achievement Command Center</p>
+          <h1 class="login-title">MonoTarget</h1>
+          <p class="login-subtitle">Pharmacy Sales &amp; Daily Achievement Command Center</p>
         </div>
       </div>
 
@@ -117,8 +108,8 @@
             <rect class="logo-bar-3" x="31" y="11" width="5" height="26" rx="2.5" fill="#FFFFFF" />
           </svg>
           <div class="brand-text">
-            <span class="brand-name">Numo Pharmacy</span>
-            <span class="brand-tag">Sales &amp; Achievement Analytics</span>
+            <span class="brand-name">MonoTarget</span>
+            <span class="brand-tag">Pharmacy Sales &amp; Analytics</span>
           </div>
         </div>
 
@@ -236,9 +227,12 @@
 
         <div id="excel-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select or drop Excel file">
           <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" hidden />
-          <div class="dropzone-content">
-            <span class="dropzone-cta">Drop Excel file here or click to browse</span>
-            <span class="dropzone-hint">Sales_Achievement_*.xlsx</span>
+          <div class="dropzone-visual-row">
+            <img src="assets/monotarget-hero.jpg" alt="MonoTarget 3D Capsule Analytics" class="dropzone-hero-thumb asset-float" />
+            <div class="dropzone-content">
+              <span class="dropzone-cta">Drop Excel file here or click to browse</span>
+              <span class="dropzone-hint">Sales_Achievement_*.xlsx</span>
+            </div>
           </div>
         </div>
       </section>
@@ -246,13 +240,9 @@
       <!-- TAB 1: Analytics & Achievement Rings -->
       <section id="tab-analytics" class="tab-panel active" aria-label="Analytics Dashboard">
         <div id="analytics-empty" class="empty-state-card">
-          <svg viewBox="0 0 120 120" width="90" height="90" fill="none">
-            <circle cx="60" cy="60" r="48" fill="#ECFDF5" />
-            <rect x="34" y="30" width="52" height="60" rx="8" fill="#FFFFFF" stroke="#059669" stroke-width="2.5" />
-            <rect x="44" y="62" width="8" height="18" rx="2" fill="#A7F3D0" />
-            <rect x="56" y="50" width="8" height="30" rx="2" fill="#34D399" />
-            <rect x="68" y="40" width="8" height="40" rx="2" fill="#059669" />
-          </svg>
+          <div class="empty-3d-frame">
+            <img src="assets/monotarget-empty.jpg" alt="Upload Excel to Analyze" class="empty-3d-img asset-float" />
+          </div>
           <h3>No Excel Data Loaded Yet</h3>
           <p>Upload your daily Sales Achievement Excel file above to view color-coded achievement circles, cash contribution, incentives, and export-ready metrics.</p>
           <div class="empty-actions">
@@ -472,6 +462,9 @@
             </div>
 
             <div class="export-action-box">
+              <div class="export-promo-frame">
+                <img src="assets/monotarget-promo.jpg" alt="MonoTarget Export Preview" class="export-promo-img" />
+              </div>
               <h4>Export Summary</h4>
               <div class="field-group">
                 <label for="export-month-input">Month to Export</label>

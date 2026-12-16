@@ -1,6 +1,6 @@
 {
-  "name": "نُمو — لوحة مبيعات وإنجازات الصيدلية",
-  "short_name": "نُمو الصيدلية",
+  "name": "MonoTarget — Pharmacy Sales & Achievement Analytics",
+  "short_name": "MonoTarget",
   "description": "لوحة تحليل مبيعات وإنجازات الصيدلية اليومية مع استيراد وتصدير الإكسيل والمزامنة السحابية",
   "start_url": "./index.html",
   "display": "standalone",
