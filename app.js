@@ -246,10 +246,10 @@ async function verifySupabase() {
   const health = await checkSupabaseHealth();
   if (health.ready) {
     pill.className = 'status-pill status-ok';
-    text.textContent = 'Supabase Connected';
+    text.textContent = 'Connected';
   } else {
     pill.className = 'status-pill status-warn';
-    text.textContent = 'Offline Cache';
+    text.textContent = 'Offline';
   }
 }
 
