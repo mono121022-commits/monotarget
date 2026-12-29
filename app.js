@@ -322,20 +322,56 @@ function notifyPowerUpsFrame(forceReload = false, targetSynced = false) {
   }
 }
 
+function extractActualSalesFromExcel(raw) {
+  if (!raw || typeof raw !== 'object') return { ts: 0, diamond: 0, gold: 0, silver: 0, ownbrand: 0 };
+  const lower = {};
+  for (const [k, v] of Object.entries(raw)) lower[k.trim().toLowerCase()] = v;
+  const pick = (names) => {
+    for (const nm of names) {
+      const val = lower[nm.toLowerCase()];
+      if (val != null && val !== '') {
+        const n = Number(val);
+        if (Number.isFinite(n) && n >= 0) return Math.round(n * 100) / 100;
+      }
+    }
+    return 0;
+  };
+  return {
+    ts: pick(['Actual TS', 'TS Actual', 'MTD TS', 'TS Sales', 'Total Sales Actual', 'Actual Sales']),
+    diamond: pick(['Actual Diamond', 'Diamond Actual', 'MTD Diamond', 'Diamond Sales']),
+    gold: pick(['Actual Gold', 'Gold Actual', 'MTD Gold', 'Gold Sales']),
+    silver: pick(['Actual Silver', 'Silver Actual', 'MTD Silver', 'Silver Sales']),
+    ownbrand: pick(['Actual Own Brand', 'Own Brand Actual', 'MTD Own Brand', 'Actual OB', 'OB Actual']),
+  };
+}
+
 async function syncTargetToPowerUps({ pharmacyCode, monthKey, rawExcel, mappedRecord, silent = false } = {}) {
   const pid = pharmacyCode || state.pharmacyCode;
   const month = monthKey || state.currentMonth;
-  const raw = rawExcel || state.activeRawExcel;
-  const mapped = mappedRecord || state.activeMappedRecord;
+  let raw = rawExcel || state.activeRawExcel;
+  let mapped = mappedRecord || state.activeMappedRecord;
   if (!pid || !month) return;
 
+  // Fallback to latest saved day in historyRows if none passed explicitly
+  if ((!raw || !mapped) && state.historyRows?.length > 0) {
+    const latest = [...state.historyRows].sort((a, b) => a.day_number - b.day_number).pop();
+    if (latest) {
+      mapped = mapped || latest;
+      raw = raw || latest.raw_excel_data || {};
+    }
+  }
+
   const incoming = extractFixedTargetsFromExcel(raw, mapped);
-  if (incoming.ts_target <= 0 && incoming.diamond_target <= 0 && incoming.gold_target <= 0 && incoming.silver_target <= 0) {
-    if (!silent) showToast('No fixed target values found in Excel to sync to PowerUps.');
+  const actuals = extractActualSalesFromExcel(raw);
+  const dayNum = Math.max(1, Math.min(31, Number(mapped?.day_number || 0)));
+  const hasActuals = actuals.ts > 0 || actuals.diamond > 0 || actuals.gold > 0 || actuals.silver > 0 || actuals.ownbrand > 0;
+
+  if (incoming.ts_target <= 0 && incoming.diamond_target <= 0 && incoming.gold_target <= 0 && incoming.silver_target <= 0 && !hasActuals) {
+    if (!silent) showToast('No fixed targets or actual sales found in Excel to sync.');
     return;
   }
 
-  setPowerUpsBadge('checking', 'Checking PowerUps...');
+  setPowerUpsBadge('checking', 'Syncing PowerUps...');
   try {
     const apiBase = localStorage.getItem('api_base') || POWERUPS_API_BASE;
     const altId = pid.startsWith('P') ? pid.slice(1) : `P${pid}`;
@@ -346,52 +382,100 @@ async function syncTargetToPowerUps({ pharmacyCode, monthKey, rawExcel, mappedRe
       if (fb.ok) {
         const fbData = await fb.json();
         if (fbData?.target) data = fbData;
+        if (fbData?.achievements?.length > (data?.achievements?.length || 0)) {
+          data.achievements = fbData.achievements;
+        }
       }
     }
 
     const ex = data?.target || null;
     const diff = (a, b) => Math.abs(Number(a || 0) - Number(b || 0)) > 0.5;
-    const needsSave =
-      !ex ||
-      (incoming.ts_target > 0 && diff(ex.ts_target, incoming.ts_target)) ||
-      (incoming.diamond_target > 0 && diff(ex.diamond_target, incoming.diamond_target)) ||
-      (incoming.gold_target > 0 && diff(ex.gold_target, incoming.gold_target)) ||
-      (incoming.silver_target > 0 && diff(ex.silver_target, incoming.silver_target)) ||
-      (incoming.ownbrand_target > 0 && diff(ex.ownbrand_target, incoming.ownbrand_target));
+    let targetChanged = false;
+    let achChanged = false;
 
-    if (!needsSave) {
-      setPowerUpsBadge('ok', `In Sync (${pid} • ${month})`);
-      notifyPowerUpsFrame(false, false);
-      if (!silent) showToast(`PowerUps target already matches ${pid} (${month}) ✓`);
-      return;
+    const needsTargetSave =
+      (incoming.ts_target > 0 || incoming.diamond_target > 0 || incoming.gold_target > 0 || incoming.silver_target > 0) &&
+      (!ex ||
+        (incoming.ts_target > 0 && diff(ex.ts_target, incoming.ts_target)) ||
+        (incoming.diamond_target > 0 && diff(ex.diamond_target, incoming.diamond_target)) ||
+        (incoming.gold_target > 0 && diff(ex.gold_target, incoming.gold_target)) ||
+        (incoming.silver_target > 0 && diff(ex.silver_target, incoming.silver_target)) ||
+        (incoming.ownbrand_target > 0 && diff(ex.ownbrand_target, incoming.ownbrand_target)));
+
+    if (needsTargetSave) {
+      const payload = {
+        pharmacy_id: pid,
+        month,
+        ts_target: incoming.ts_target || Number(ex?.ts_target || 0),
+        diamond_target: incoming.diamond_target || Number(ex?.diamond_target || 0),
+        gold_target: incoming.gold_target || Number(ex?.gold_target || 0),
+        silver_target: incoming.silver_target || Number(ex?.silver_target || 0),
+        ownbrand_target: incoming.ownbrand_target || Number(ex?.ownbrand_target || 0),
+        area: incoming.area || ex?.area || '',
+        supervisor: incoming.supervisor || ex?.supervisor || '',
+      };
+      const saveRes = await fetch(`${apiBase}/api/month/save-target`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (saveRes.ok) targetChanged = true;
     }
 
-    const payload = {
-      pharmacy_id: pid,
-      month,
-      ts_target: incoming.ts_target || Number(ex?.ts_target || 0),
-      diamond_target: incoming.diamond_target || Number(ex?.diamond_target || 0),
-      gold_target: incoming.gold_target || Number(ex?.gold_target || 0),
-      silver_target: incoming.silver_target || Number(ex?.silver_target || 0),
-      ownbrand_target: incoming.ownbrand_target || Number(ex?.ownbrand_target || 0),
-      area: incoming.area || ex?.area || '',
-      supervisor: incoming.supervisor || ex?.supervisor || '',
-    };
+    // Auto-sync cumulative sales achievements (TS, Diamond, Gold, Silver, Own Brand) up to latest Day
+    if (hasActuals && dayNum > 0) {
+      const dayDate = `${month}-${String(dayNum).padStart(2, '0')}`;
+      const existingAchList = Array.isArray(data?.achievements) ? data.achievements : [];
+      const sumField = (k) => existingAchList.reduce((acc, row) => acc + Number(row[k] || 0), 0);
+      const curTotals = {
+        ts: sumField('ts'),
+        diamond: sumField('diamond'),
+        gold: sumField('gold'),
+        silver: sumField('silver'),
+        ownbrand: sumField('ownbrand'),
+      };
 
-    const saveRes = await fetch(`${apiBase}/api/month/save-target`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+      const achDiffers =
+        diff(curTotals.ts, actuals.ts) ||
+        diff(curTotals.diamond, actuals.diamond) ||
+        diff(curTotals.gold, actuals.gold) ||
+        diff(curTotals.silver, actuals.silver) ||
+        diff(curTotals.ownbrand, actuals.ownbrand);
 
-    if (saveRes.ok) {
-      const verb = ex ? 'Updated' : 'Created';
-      setPowerUpsBadge('ok', `${verb} (${pid} • ${month})`);
+      if (achDiffers) {
+        // Compute delta vs prior days so PowerUps total matches MonoTarget cumulative MTD exactly
+        const priorRows = existingAchList.filter((r) => (r.day_date || r.date) !== dayDate);
+        const priorSum = (k) => priorRows.reduce((acc, r) => acc + Number(r[k] || 0), 0);
+        const achPayload = {
+          pharmacy_id: pid,
+          month,
+          day_date: dayDate,
+          ts: Math.max(0, Math.round((actuals.ts - priorSum('ts')) * 100) / 100),
+          diamond: Math.max(0, Math.round((actuals.diamond - priorSum('diamond')) * 100) / 100),
+          gold: Math.max(0, Math.round((actuals.gold - priorSum('gold')) * 100) / 100),
+          silver: Math.max(0, Math.round((actuals.silver - priorSum('silver')) * 100) / 100),
+          ownbrand: Math.max(0, Math.round((actuals.ownbrand - priorSum('ownbrand')) * 100) / 100),
+        };
+        const achRes = await fetch(`${apiBase}/api/month/save-achievement`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(achPayload),
+        });
+        if (achRes.ok) achChanged = true;
+      }
+    }
+
+    const labelParts = [];
+    if (targetChanged) labelParts.push('Target');
+    if (achChanged) labelParts.push(`Sales Day ${dayNum}`);
+    if (labelParts.length > 0) {
+      setPowerUpsBadge('ok', `Synced ${labelParts.join(' + ')} (${pid} • ${month})`);
       notifyPowerUpsFrame(true, true);
-      showToast(`PowerUps target ${verb.toLowerCase()} for ${pid} • ${month} ✅`);
+      showToast(`PowerUps synced: ${labelParts.join(' + ')} (${pid} • ${month}) ✅`);
     } else {
-      setPowerUpsBadge('warn', 'Sync Failed');
-      if (!silent) showToast('Could not save target to PowerUps cloud.');
+      setPowerUpsBadge('ok', `In Sync • Day ${dayNum || '-'} (${pid})`);
+      notifyPowerUpsFrame(false, false);
+      if (!silent) showToast(`PowerUps already up to date (${pid} • ${month}) ✓`);
     }
   } catch (err) {
     setPowerUpsBadge('warn', 'Offline');
@@ -1380,6 +1464,10 @@ function bindEvents() {
 
   $('#sync-powerups-now-btn')?.addEventListener('click', () => {
     syncTargetToPowerUps({ silent: false });
+  });
+
+  $('#powerups-back-btn')?.addEventListener('click', () => {
+    switchTab('analytics');
   });
 }
 
