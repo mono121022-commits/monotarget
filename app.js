@@ -253,6 +253,152 @@ async function verifySupabase() {
   }
 }
 
+const POWERUPS_API_BASE = 'https://powerups.mono939522.workers.dev';
+
+function extractFixedTargetsFromExcel(raw, mapped) {
+  const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+  };
+  const pick = (keys, fallback = 0) => {
+    if (raw) {
+      for (const k of keys) {
+        if (raw[k] != null && raw[k] !== '') {
+          const val = num(raw[k]);
+          if (val > 0) return val;
+        }
+      }
+    }
+    return num(fallback);
+  };
+  return {
+    ts_target: pick(['TS Target', 'ts_target'], mapped?.ts_target),
+    diamond_target: pick(['Diamond Target', 'diamond_target'], 0),
+    gold_target: pick(['Gold Target', 'gold_target'], 0),
+    silver_target: pick(['Silver Target', 'silver_target'], 0),
+    ownbrand_target: pick(['Own Brand Target', 'own_brand_target', 'ownbrand_target'], mapped?.own_brand_target),
+    area: String(raw?.['Region'] || mapped?.region || '').trim(),
+    supervisor: String(raw?.['Supervisor'] || '').trim(),
+  };
+}
+
+function setPowerUpsBadge(status, text) {
+  const pill = $('#powerups-sync-badge');
+  const txt = $('#powerups-sync-text');
+  if (!pill || !txt) return;
+  pill.className = `status-pill ${status === 'ok' ? 'status-ok' : status === 'warn' ? 'status-warn' : 'status-checking'}`;
+  txt.textContent = text;
+}
+
+function getPowerUpsUrl() {
+  const m = state.currentMonth || defaultMonthKey;
+  const p = encodeURIComponent(state.pharmacyCode || '');
+  return `powerups.html?pharmacy=${p}&month=${encodeURIComponent(m)}&auto=1`;
+}
+
+function notifyPowerUpsFrame(forceReload = false, targetSynced = false) {
+  const frame = $('#powerups-frame');
+  const openLink = $('#open-powerups-tab-link');
+  const targetUrl = getPowerUpsUrl();
+  if (openLink) openLink.href = targetUrl;
+  if (!frame) return;
+  if (frame.src === 'about:blank' || !frame.getAttribute('src')?.startsWith('powerups.html')) {
+    frame.src = targetUrl;
+    return;
+  }
+  try {
+    frame.contentWindow?.postMessage(
+      {
+        type: 'MONOTARGET_SYNC',
+        pharmacy: state.pharmacyCode,
+        month: state.currentMonth,
+        forceReload,
+        targetSynced,
+      },
+      '*'
+    );
+  } catch {
+    frame.src = targetUrl;
+  }
+}
+
+async function syncTargetToPowerUps({ pharmacyCode, monthKey, rawExcel, mappedRecord, silent = false } = {}) {
+  const pid = pharmacyCode || state.pharmacyCode;
+  const month = monthKey || state.currentMonth;
+  const raw = rawExcel || state.activeRawExcel;
+  const mapped = mappedRecord || state.activeMappedRecord;
+  if (!pid || !month) return;
+
+  const incoming = extractFixedTargetsFromExcel(raw, mapped);
+  if (incoming.ts_target <= 0 && incoming.diamond_target <= 0 && incoming.gold_target <= 0 && incoming.silver_target <= 0) {
+    if (!silent) showToast('No fixed target values found in Excel to sync to PowerUps.');
+    return;
+  }
+
+  setPowerUpsBadge('checking', 'Checking PowerUps...');
+  try {
+    const apiBase = localStorage.getItem('api_base') || POWERUPS_API_BASE;
+    const altId = pid.startsWith('P') ? pid.slice(1) : `P${pid}`;
+    let res = await fetch(`${apiBase}/api/month?pharmacy=${encodeURIComponent(pid)}&month=${encodeURIComponent(month)}`);
+    let data = res.ok ? await res.json() : {};
+    if (!data?.target) {
+      const fb = await fetch(`${apiBase}/api/month?pharmacy=${encodeURIComponent(altId)}&month=${encodeURIComponent(month)}`);
+      if (fb.ok) {
+        const fbData = await fb.json();
+        if (fbData?.target) data = fbData;
+      }
+    }
+
+    const ex = data?.target || null;
+    const diff = (a, b) => Math.abs(Number(a || 0) - Number(b || 0)) > 0.5;
+    const needsSave =
+      !ex ||
+      (incoming.ts_target > 0 && diff(ex.ts_target, incoming.ts_target)) ||
+      (incoming.diamond_target > 0 && diff(ex.diamond_target, incoming.diamond_target)) ||
+      (incoming.gold_target > 0 && diff(ex.gold_target, incoming.gold_target)) ||
+      (incoming.silver_target > 0 && diff(ex.silver_target, incoming.silver_target)) ||
+      (incoming.ownbrand_target > 0 && diff(ex.ownbrand_target, incoming.ownbrand_target));
+
+    if (!needsSave) {
+      setPowerUpsBadge('ok', `In Sync (${pid} • ${month})`);
+      notifyPowerUpsFrame(false, false);
+      if (!silent) showToast(`PowerUps target already matches ${pid} (${month}) ✓`);
+      return;
+    }
+
+    const payload = {
+      pharmacy_id: pid,
+      month,
+      ts_target: incoming.ts_target || Number(ex?.ts_target || 0),
+      diamond_target: incoming.diamond_target || Number(ex?.diamond_target || 0),
+      gold_target: incoming.gold_target || Number(ex?.gold_target || 0),
+      silver_target: incoming.silver_target || Number(ex?.silver_target || 0),
+      ownbrand_target: incoming.ownbrand_target || Number(ex?.ownbrand_target || 0),
+      area: incoming.area || ex?.area || '',
+      supervisor: incoming.supervisor || ex?.supervisor || '',
+    };
+
+    const saveRes = await fetch(`${apiBase}/api/month/save-target`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (saveRes.ok) {
+      const verb = ex ? 'Updated' : 'Created';
+      setPowerUpsBadge('ok', `${verb} (${pid} • ${month})`);
+      notifyPowerUpsFrame(true, true);
+      showToast(`PowerUps target ${verb.toLowerCase()} for ${pid} • ${month} ✅`);
+    } else {
+      setPowerUpsBadge('warn', 'Sync Failed');
+      if (!silent) showToast('Could not save target to PowerUps cloud.');
+    }
+  } catch (err) {
+    setPowerUpsBadge('warn', 'Offline');
+    if (!silent) showToast(`PowerUps sync error: ${err.message}`);
+  }
+}
+
 function switchTab(tabName) {
   state.activeTab = tabName;
   $$('.nav-tab').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabName));
@@ -262,6 +408,11 @@ function switchTab(tabName) {
     loadHistoryMonth(state.currentMonth);
   } else if (tabName === 'export') {
     refreshExportSummary();
+  } else if (tabName === 'powerups') {
+    notifyPowerUpsFrame(false, false);
+    if (state.activeRawExcel || state.activeMappedRecord) {
+      syncTargetToPowerUps({ silent: true });
+    }
   }
 }
 
@@ -322,6 +473,15 @@ async function handleExcelFiles(files) {
     renderFullExcelExplorer(state.activeRawExcel);
     renderHistoryTable(state.historyRows);
     await refreshExportSummary();
+
+    // Smart auto-sync fixed monthly targets to PowerUps (only creates/updates if missing or different)
+    syncTargetToPowerUps({
+      pharmacyCode: state.pharmacyCode,
+      monthKey: finalMonthKey,
+      rawExcel: first.rawSnapshot,
+      mappedRecord: toSave[0],
+      silent: true,
+    });
 
     showToast(
       saveRes.synced
@@ -1216,6 +1376,10 @@ function bindEvents() {
     } catch (err) {
       showToast(err.message);
     }
+  });
+
+  $('#sync-powerups-now-btn')?.addEventListener('click', () => {
+    syncTargetToPowerUps({ silent: false });
   });
 }
 
