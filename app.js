@@ -296,11 +296,16 @@ function getPowerUpsUrl() {
   return `powerups.html?pharmacy=${p}&month=${encodeURIComponent(m)}&auto=1`;
 }
 
-function notifyPowerUpsFrame(forceReload = false, targetSynced = false) {
+function notifyPowerUpsFrame(forceReload = false, targetSynced = false, boosting = null) {
   const frame = $('#powerups-frame');
   const openLink = $('#open-powerups-tab-link');
   const targetUrl = getPowerUpsUrl();
   if (openLink) openLink.href = targetUrl;
+  if (boosting && state.pharmacyCode && state.currentMonth) {
+    try {
+      localStorage.setItem(`powerups_boosting_${state.pharmacyCode}_${state.currentMonth}`, JSON.stringify(boosting));
+    } catch {}
+  }
   if (!frame) return;
   if (frame.src === 'about:blank' || !frame.getAttribute('src')?.startsWith('powerups.html')) {
     frame.src = targetUrl;
@@ -314,6 +319,7 @@ function notifyPowerUpsFrame(forceReload = false, targetSynced = false) {
         month: state.currentMonth,
         forceReload,
         targetSynced,
+        boosting,
       },
       '*'
     );
@@ -322,10 +328,11 @@ function notifyPowerUpsFrame(forceReload = false, targetSynced = false) {
   }
 }
 
-function extractActualSalesFromExcel(raw) {
-  if (!raw || typeof raw !== 'object') return { ts: 0, diamond: 0, gold: 0, silver: 0, ownbrand: 0 };
+function extractActualSalesFromExcel(raw, mapped, monthKey, dayNum) {
   const lower = {};
-  for (const [k, v] of Object.entries(raw)) lower[k.trim().toLowerCase()] = v;
+  if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw)) lower[k.trim().toLowerCase()] = v;
+  }
   const pick = (names) => {
     for (const nm of names) {
       const val = lower[nm.toLowerCase()];
@@ -336,12 +343,47 @@ function extractActualSalesFromExcel(raw) {
     }
     return 0;
   };
+  let ts = pick([
+    'Actual TS', 'TS Actual', 'MTD TS', 'TS Sales', 'Total TS', 'Total TS Sales',
+    'Actual Total Sales', 'Actual Sales', 'TS', 'Total Sales Actual', 'Net Sales',
+  ]);
+  // Smart fallback: derive cumulative TS MTD from Expected TS or (ts_pct% * ts_target) * (dayNum / monthDays)
+  if (ts <= 0 && monthKey && dayNum > 0) {
+    const [y, m] = String(monthKey).split('-').map(Number);
+    const monthDays = (y && m) ? new Date(y, m, 0).getDate() : 30;
+    const expTs = pick(['Expected TS', 'Expected Total Sales', 'expected_ts']);
+    const tsTgt = pick(['TS Target', 'ts_target']) || Number(mapped?.ts_target || 0);
+    const tsPct = Number(mapped?.ts_pct || 0);
+    if (expTs > 0) {
+      ts = Math.round((expTs * (dayNum / monthDays)) * 100) / 100;
+    } else if (tsTgt > 0 && tsPct > 0) {
+      ts = Math.round(((tsTgt * (tsPct / 100)) * (dayNum / monthDays)) * 100) / 100;
+    }
+  }
   return {
-    ts: pick(['Actual TS', 'TS Actual', 'MTD TS', 'TS Sales', 'Total Sales Actual', 'Actual Sales']),
+    ts,
     diamond: pick(['Actual Diamond', 'Diamond Actual', 'MTD Diamond', 'Diamond Sales']),
     gold: pick(['Actual Gold', 'Gold Actual', 'MTD Gold', 'Gold Sales']),
     silver: pick(['Actual Silver', 'Silver Actual', 'MTD Silver', 'Silver Sales']),
     ownbrand: pick(['Actual Own Brand', 'Own Brand Actual', 'MTD Own Brand', 'Actual OB', 'OB Actual']),
+  };
+}
+
+function extractBoostingFromRecord(raw, mapped) {
+  const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+  };
+  const pct = (v) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.round((Math.abs(n) <= 5 && n !== 0 ? n * 100 : n) * 100) / 100;
+  };
+  return {
+    diamond: num(mapped?.boosting_diamond_pct) || pct(raw?.['Boosting Diamond%'] ?? raw?.['Boosting Diamond %']),
+    gold: num(mapped?.boosting_gold_pct) || pct(raw?.['Boosting Gold%'] ?? raw?.['Boosting Gold %']),
+    silver: num(mapped?.boosting_silver_pct) || pct(raw?.['Boosting Silver%'] ?? raw?.['Boosting Silver %']),
+    day: Number(mapped?.day_number || 0),
   };
 }
 
@@ -362,9 +404,13 @@ async function syncTargetToPowerUps({ pharmacyCode, monthKey, rawExcel, mappedRe
   }
 
   const incoming = extractFixedTargetsFromExcel(raw, mapped);
-  const actuals = extractActualSalesFromExcel(raw);
   const dayNum = Math.max(1, Math.min(31, Number(mapped?.day_number || 0)));
+  const actuals = extractActualSalesFromExcel(raw, mapped, month, dayNum);
+  const boosting = extractBoostingFromRecord(raw, mapped);
   const hasActuals = actuals.ts > 0 || actuals.diamond > 0 || actuals.gold > 0 || actuals.silver > 0 || actuals.ownbrand > 0;
+  try {
+    localStorage.setItem(`powerups_boosting_${pid}_${month}`, JSON.stringify(boosting));
+  } catch {}
 
   if (incoming.ts_target <= 0 && incoming.diamond_target <= 0 && incoming.gold_target <= 0 && incoming.silver_target <= 0 && !hasActuals) {
     if (!silent) showToast('No fixed targets or actual sales found in Excel to sync.');
@@ -470,11 +516,11 @@ async function syncTargetToPowerUps({ pharmacyCode, monthKey, rawExcel, mappedRe
     if (achChanged) labelParts.push(`Sales Day ${dayNum}`);
     if (labelParts.length > 0) {
       setPowerUpsBadge('ok', `Synced ${labelParts.join(' + ')} (${pid} • ${month})`);
-      notifyPowerUpsFrame(true, true);
+      notifyPowerUpsFrame(true, true, boosting);
       showToast(`PowerUps synced: ${labelParts.join(' + ')} (${pid} • ${month}) ✅`);
     } else {
       setPowerUpsBadge('ok', `In Sync • Day ${dayNum || '-'} (${pid})`);
-      notifyPowerUpsFrame(false, false);
+      notifyPowerUpsFrame(false, false, boosting);
       if (!silent) showToast(`PowerUps already up to date (${pid} • ${month}) ✓`);
     }
   } catch (err) {

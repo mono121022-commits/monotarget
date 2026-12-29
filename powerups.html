@@ -1982,10 +1982,11 @@
 
             const today = new Date();
             if (today.getFullYear() === y && (today.getMonth() + 1) === m) {
+                // Always prefer the actual last recorded data day when data exists!
+                if (maxAchDay > 0) return Math.max(1, Math.min(maxAchDay, monthDays));
                 const include = (state.target && state.target.include_current_day === 1) || false;
                 let calendarDay = include ? today.getDate() : today.getDate() - 1;
-                let d = Math.max(calendarDay, maxAchDay);
-                return Math.max(1, Math.min(d, monthDays));
+                return Math.max(1, Math.min(calendarDay, monthDays));
             } else if (new Date(y, m - 1, 1) > today) {
                 return maxAchDay > 0 ? Math.min(maxAchDay, monthDays) : 1;
             } else {
@@ -2073,9 +2074,66 @@
             const achMonthEl = document.getElementById('ach-active-month');
             if (achMonthEl) achMonthEl.textContent = state.month || '—';
 
+            renderBoostedCards();
             renderAchTable();
             updateCalcUI();
             updateConsolidation();
+        }
+
+        function renderBoostedCards(customData = null) {
+            const pid = state.pharmacyId;
+            const month = state.month;
+            if (!pid || !month) return;
+            let b = customData;
+            if (!b) {
+                try {
+                    const raw = localStorage.getItem(`powerups_boosting_${pid}_${month}`);
+                    if (raw) b = JSON.parse(raw);
+                } catch {}
+            }
+            let wrap = document.getElementById('boosted-sync-section');
+            if (!b || (Number(b.diamond || 0) <= 0 && Number(b.gold || 0) <= 0 && Number(b.silver || 0) <= 0)) {
+                if (wrap) wrap.style.display = 'none';
+                return;
+            }
+            if (!wrap) {
+                const dashTab = document.getElementById('tab-dashboard');
+                const kpiGrid = dashTab?.querySelector('.kpi-grid');
+                if (!kpiGrid) return;
+                wrap = document.createElement('div');
+                wrap.id = 'boosted-sync-section';
+                wrap.style.cssText = 'margin:18px 0;padding:18px 20px;border-radius:18px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.22);';
+                kpiGrid.insertAdjacentElement('afterend', wrap);
+            }
+            wrap.style.display = 'block';
+            const colorFor = (v) => v >= 100 ? '#10b981' : (v >= 90 ? '#f59e0b' : '#ef4444');
+            const items = [
+                { label: 'BOOSTED DIAMOND', val: Number(b.diamond || 0), accent: '#a78bfa' },
+                { label: 'BOOSTED GOLD', val: Number(b.gold || 0), accent: '#f59e0b' },
+                { label: 'BOOSTED SILVER', val: Number(b.silver || 0), accent: '#94a3b8' },
+            ];
+            wrap.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+                    <div style="font-weight:800;font-size:15px;color:#f8fafc;">🚀 Boosted Achievement (Synced from MonoTarget)</div>
+                    <span style="padding:4px 12px;border-radius:999px;background:rgba(245,158,11,0.16);color:#fbbf24;font-weight:700;font-size:12px;">محسوبة حتى يوم: ${b.day || getElapsedDays()}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;">
+                    ${items.map(it => {
+                        const clr = colorFor(it.val);
+                        const dash = 220 - (Math.min(it.val, 100) / 100) * 220;
+                        return `<div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:rgba(30,41,59,0.72);border:1px solid ${it.accent}44;">
+                            <svg viewBox="0 0 80 80" width="66" height="66" style="flex-shrink:0;">
+                                <circle cx="40" cy="40" r="35" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="7"/>
+                                <circle cx="40" cy="40" r="35" fill="none" stroke="${clr}" stroke-width="7" stroke-linecap="round" stroke-dasharray="220" stroke-dashoffset="${dash.toFixed(1)}" transform="rotate(-90 40 40)"/>
+                                <text x="40" y="45" text-anchor="middle" font-size="13" font-weight="800" fill="${clr}">${it.val.toFixed(1)}%</text>
+                            </svg>
+                            <div>
+                                <div style="font-size:11px;font-weight:800;color:${it.accent};letter-spacing:0.6px;">${it.label}</div>
+                                <div style="font-size:22px;font-weight:800;color:#f8fafc;">${it.val.toFixed(2)}%</div>
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </div>`;
         }
 
         function updateConsolidation() {
@@ -2696,13 +2754,19 @@
             const isHidden = document.getElementById('loginScreen').style.display !== 'none';
             document.getElementById('pharmacyId').value = pid;
             document.getElementById('loginMonth').value = month;
+            if (msg.boosting) {
+                try {
+                    localStorage.setItem(`powerups_boosting_${pid}_${month}`, JSON.stringify(msg.boosting));
+                } catch {}
+                renderBoostedCards(msg.boosting);
+            }
             if (isHidden) {
                 await doLogin();
             } else if (pid !== state.pharmacyId || month !== state.month || msg.forceReload) {
                 syncGlobalActivePharmacy(pid);
                 syncGlobalActiveMonth(month);
                 await loadMonthData(state.pharmacyId, state.month);
-                if (msg.targetSynced) showToast('تمت مزامنة تارجت الشهر تلقائياً من MonoTarget ✅', 'success');
+                if (msg.targetSynced) showToast('تمت مزامنة تارجت ومبيعات الشهر تلقائياً من MonoTarget ✅', 'success');
             }
         });
 
