@@ -2107,33 +2107,67 @@
             }
             wrap.style.display = 'block';
             const colorFor = (v) => v >= 100 ? '#10b981' : (v >= 90 ? '#f59e0b' : '#ef4444');
+            const obShareColor = (v) => v >= 50 ? '#10b981' : '#ef4444';
+            const obTarget = Number(b.ob_target || state.target?.ownbrand || 0);
+            const obActual = Number(getTotals().ob || 0);
+            const obAchVal = Number(b.ob_ach || 0) || (obTarget > 0 ? (projectEndMonth(obActual) / obTarget) * 100 : 0);
+            const obShareVal = Number(b.ob_share || 0);
+            const dayLbl = b.day || getElapsedDays();
+
             const items = [
-                { label: 'BOOSTED DIAMOND', val: Number(b.diamond || 0), accent: '#a78bfa' },
-                { label: 'BOOSTED GOLD', val: Number(b.gold || 0), accent: '#f59e0b' },
-                { label: 'BOOSTED SILVER', val: Number(b.silver || 0), accent: '#94a3b8' },
+                { label: 'BOOSTED DIAMOND', val: Number(b.diamond || 0), accent: '#a78bfa', clr: colorFor(Number(b.diamond || 0)) },
+                { label: 'BOOSTED GOLD', val: Number(b.gold || 0), accent: '#f59e0b', clr: colorFor(Number(b.gold || 0)) },
+                { label: 'BOOSTED SILVER', val: Number(b.silver || 0), accent: '#94a3b8', clr: colorFor(Number(b.silver || 0)) },
             ];
-            wrap.innerHTML = `
+            if (obAchVal > 0 || obTarget > 0) {
+                items.push({ label: 'OWN BRAND ACH %', val: obAchVal, accent: '#10b981', clr: colorFor(obAchVal), sub: obTarget > 0 ? `Target: ${fmt(obTarget)}` : '' });
+            }
+            if (obShareVal > 0) {
+                items.push({ label: 'OWN BRAND SHARE', val: obShareVal, accent: '#06b6d4', clr: obShareColor(obShareVal), sub: 'Goal ≥ 50%' });
+            }
+
+            const markup = `
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-                    <div style="font-weight:800;font-size:15px;color:#f8fafc;">🚀 Boosted Achievement (Synced from MonoTarget)</div>
-                    <span style="padding:4px 12px;border-radius:999px;background:rgba(245,158,11,0.16);color:#fbbf24;font-weight:700;font-size:12px;">محسوبة حتى يوم: ${b.day || getElapsedDays()}</span>
+                    <div style="font-weight:800;font-size:15px;color:#f8fafc;">🚀 Boosted &amp; Own Brand Achievement (Synced from MonoTarget)</div>
+                    <span style="padding:4px 12px;border-radius:999px;background:rgba(245,158,11,0.16);color:#fbbf24;font-weight:700;font-size:12px;">محسوبة حتى يوم: ${dayLbl}</span>
                 </div>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px;">
                     ${items.map(it => {
-                        const clr = colorFor(it.val);
                         const dash = 220 - (Math.min(it.val, 100) / 100) * 220;
                         return `<div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:rgba(30,41,59,0.72);border:1px solid ${it.accent}44;">
-                            <svg viewBox="0 0 80 80" width="66" height="66" style="flex-shrink:0;">
+                            <svg viewBox="0 0 80 80" width="64" height="64" style="flex-shrink:0;">
                                 <circle cx="40" cy="40" r="35" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="7"/>
-                                <circle cx="40" cy="40" r="35" fill="none" stroke="${clr}" stroke-width="7" stroke-linecap="round" stroke-dasharray="220" stroke-dashoffset="${dash.toFixed(1)}" transform="rotate(-90 40 40)"/>
-                                <text x="40" y="45" text-anchor="middle" font-size="13" font-weight="800" fill="${clr}">${it.val.toFixed(1)}%</text>
+                                <circle cx="40" cy="40" r="35" fill="none" stroke="${it.clr}" stroke-width="7" stroke-linecap="round" stroke-dasharray="220" stroke-dashoffset="${dash.toFixed(1)}" transform="rotate(-90 40 40)"/>
+                                <text x="40" y="45" text-anchor="middle" font-size="13" font-weight="800" fill="${it.clr}">${it.val.toFixed(1)}%</text>
                             </svg>
                             <div>
                                 <div style="font-size:11px;font-weight:800;color:${it.accent};letter-spacing:0.6px;">${it.label}</div>
-                                <div style="font-size:22px;font-weight:800;color:#f8fafc;">${it.val.toFixed(2)}%</div>
+                                <div style="font-size:21px;font-weight:800;color:#f8fafc;">${it.val.toFixed(2)}%</div>
+                                ${it.sub ? `<div style="font-size:11px;color:#94a3b8;font-weight:600;">${it.sub}</div>` : ''}
                             </div>
                         </div>`;
                     }).join('')}
                 </div>`;
+            wrap.innerHTML = markup;
+
+            // Mirror Boosted & Own Brand circles inside Sales Registration (#tab-achievement) as well!
+            const achTab = document.getElementById('tab-achievement');
+            if (achTab) {
+                let achWrap = document.getElementById('ach-boosted-ob-section');
+                if (!achWrap) {
+                    const achGrid = achTab.querySelector('.grid-4') || achTab.firstElementChild;
+                    if (achGrid) {
+                        achWrap = document.createElement('div');
+                        achWrap.id = 'ach-boosted-ob-section';
+                        achWrap.style.cssText = 'margin:16px 0;padding:16px 18px;border-radius:18px;background:rgba(15,23,42,0.72);border:1px solid rgba(16,185,129,0.28);';
+                        achGrid.insertAdjacentElement('afterend', achWrap);
+                    }
+                }
+                if (achWrap) {
+                    achWrap.style.display = 'block';
+                    achWrap.innerHTML = markup;
+                }
+            }
         }
 
         function updateConsolidation() {

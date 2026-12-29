@@ -383,6 +383,9 @@ function extractBoostingFromRecord(raw, mapped) {
     diamond: num(mapped?.boosting_diamond_pct) || pct(raw?.['Boosting Diamond%'] ?? raw?.['Boosting Diamond %']),
     gold: num(mapped?.boosting_gold_pct) || pct(raw?.['Boosting Gold%'] ?? raw?.['Boosting Gold %']),
     silver: num(mapped?.boosting_silver_pct) || pct(raw?.['Boosting Silver%'] ?? raw?.['Boosting Silver %']),
+    ob_ach: num(mapped?.own_brand_ach_pct) || pct(raw?.['Own Brand%'] ?? raw?.['Own Brand Ach%']),
+    ob_share: num(mapped?.own_brand_share) || pct(raw?.['Cash C-PL%'] ?? raw?.['Own Brand Share']),
+    ob_target: num(mapped?.own_brand_target) || num(raw?.['Own Brand Target']),
     day: Number(mapped?.day_number || 0),
   };
 }
