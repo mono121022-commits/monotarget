@@ -2098,7 +2098,7 @@
             }
             if (!wrap) {
                 const dashTab = document.getElementById('tab-dashboard');
-                const kpiGrid = dashTab?.querySelector('.kpi-grid');
+                const kpiGrid = dashTab?.querySelector('.grid-4') || dashTab?.firstElementChild;
                 if (!kpiGrid) return;
                 wrap = document.createElement('div');
                 wrap.id = 'boosted-sync-section';
